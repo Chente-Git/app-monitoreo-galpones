@@ -1,0 +1,150 @@
+package com.duoc.galpones.dobles
+
+import com.duoc.galpones.domain.Notificador
+import com.duoc.galpones.domain.Vibracion
+import com.duoc.galpones.domain.model.Accion
+import com.duoc.galpones.domain.model.Alerta
+import com.duoc.galpones.domain.model.ClimaExterior
+import com.duoc.galpones.domain.model.EstadoAlerta
+import com.duoc.galpones.domain.model.Galpon
+import com.duoc.galpones.domain.model.Medicion
+import com.duoc.galpones.domain.model.Observacion
+import com.duoc.galpones.domain.model.Rol
+import com.duoc.galpones.domain.model.Usuario
+import com.duoc.galpones.domain.repository.AccionRepository
+import com.duoc.galpones.domain.repository.AlertaRepository
+import com.duoc.galpones.domain.repository.ClimaRepository
+import com.duoc.galpones.domain.repository.GalponRepository
+import com.duoc.galpones.domain.repository.ObservacionRepository
+import com.duoc.galpones.domain.repository.UsuarioRepository
+import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+// Repositorios falsos: guardan todo en listas en memoria.
+// Con sinServidor = true simulan que el microservicio está apagado.
+
+private fun revisarServidor(sinServidor: Boolean) {
+    if (sinServidor) throw IOException("Servidor apagado")
+}
+
+class GalponRepositoryFalso(
+    galpones: List<Galpon> = emptyList(),
+    mediciones: List<Medicion> = emptyList()
+) : GalponRepository {
+    val galpones = MutableStateFlow(galpones)
+    val mediciones = MutableStateFlow(mediciones)
+    var sinServidor = false
+    var umbralesGuardados: List<Double>? = null
+
+    override fun observarGalpones() = galpones
+    override fun observarGalpon(id: Int) = galpones.map { lista -> lista.firstOrNull { it.id == id } }
+    override fun observarUltimasMediciones() = mediciones
+    override fun observarUltimaMedicion(galponId: Int) =
+        mediciones.map { lista -> lista.firstOrNull { it.galponId == galponId } }
+
+    override fun observarMediciones(galponId: Int?) =
+        mediciones.map { lista -> lista.filter { galponId == null || it.galponId == galponId } }
+
+    override suspend fun actualizarUmbrales(
+        id: Int, tempMin: Double, tempMax: Double, humMin: Double, humMax: Double
+    ) {
+        revisarServidor(sinServidor)
+        umbralesGuardados = listOf(tempMin, tempMax, humMin, humMax)
+    }
+
+    override suspend fun sincronizar() = revisarServidor(sinServidor)
+}
+
+class AlertaRepositoryFalso(alertas: List<Alerta> = emptyList()) : AlertaRepository {
+    val alertas = MutableStateFlow(alertas)
+    var sinServidor = false
+
+    override fun observarActivas() =
+        alertas.map { lista -> lista.filter { it.estado != EstadoAlerta.RESUELTA } }
+
+    override fun contarPorEstado(estado: EstadoAlerta) =
+        alertas.map { lista -> lista.count { it.estado == estado } }
+
+    override suspend fun obtenerPorId(id: Long) = alertas.value.firstOrNull { it.id == id }
+
+    override suspend fun actualizarEstado(id: Long, estado: EstadoAlerta) {
+        revisarServidor(sinServidor)
+        alertas.value = alertas.value.map { if (it.id == id) it.copy(estado = estado) else it }
+    }
+
+    override suspend fun sincronizar() = revisarServidor(sinServidor)
+}
+
+class AccionRepositoryFalso : AccionRepository {
+    val registradas = mutableListOf<Accion>()
+    var sinServidor = false
+
+    override suspend fun registrar(accion: Accion) {
+        revisarServidor(sinServidor)
+        registradas.add(accion)
+    }
+}
+
+class ObservacionRepositoryFalso(observaciones: List<Observacion> = emptyList()) : ObservacionRepository {
+    val observaciones = MutableStateFlow(observaciones)
+    var sinServidor = false
+
+    override fun observarPorGalpon(galponId: Int) =
+        observaciones.map { lista -> lista.filter { it.galponId == galponId } }
+
+    override suspend fun obtenerPorId(id: Long) = observaciones.value.firstOrNull { it.id == id }
+
+    override suspend fun registrar(observacion: Observacion) {
+        revisarServidor(sinServidor)
+        observaciones.value = observaciones.value + observacion
+    }
+
+    override suspend fun actualizar(observacion: Observacion) {
+        revisarServidor(sinServidor)
+        observaciones.value = observaciones.value.map { if (it.id == observacion.id) observacion else it }
+    }
+
+    override suspend fun eliminar(id: Long) {
+        revisarServidor(sinServidor)
+        observaciones.value = observaciones.value.filter { it.id != id }
+    }
+
+    override suspend fun sincronizar() = revisarServidor(sinServidor)
+}
+
+class UsuarioRepositoryFalso : UsuarioRepository {
+    var sinServidor = false
+
+    override suspend fun iniciarSesion(correo: String, clave: String, rol: Rol): Usuario? {
+        revisarServidor(sinServidor)
+        return if (clave == "Operario123") Usuario(1, "Carlos", correo, rol) else null
+    }
+}
+
+class ClimaRepositoryFalso : ClimaRepository {
+    var sinServidor = false
+
+    override suspend fun obtenerClimaActual(): ClimaExterior {
+        revisarServidor(sinServidor)
+        return ClimaExterior(temperatura = 18.5, humedad = 55.0)
+    }
+}
+
+class NotificadorFalso : Notificador {
+    val avisados = mutableListOf<Int>()
+
+    override fun notificarCritico(
+        galponId: Int, nombre: String, temperatura: String, humedad: String
+    ): Boolean {
+        avisados.add(galponId)
+        return true
+    }
+}
+
+class VibracionFalsa : Vibracion {
+    var veces = 0
+    override fun vibrarAlerta() {
+        veces++
+    }
+}
