@@ -9,9 +9,10 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.duoc.galpones.MainActivity
+import com.duoc.galpones.domain.Notificador
 
 /** Crea el canal de notificaciones y avisa cuando un galpón entra en estado crítico. */
-class NotificadorCritico(private val context: Context) {
+class NotificadorCritico(private val context: Context) : Notificador {
 
     init {
         crearCanal()
@@ -21,9 +22,8 @@ class NotificadorCritico(private val context: Context) {
     fun puedeNotificar(): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    /** Devuelve true si la notificación se envió. */
     @SuppressLint("MissingPermission") // el permiso se comprueba en puedeNotificar()
-    fun notificarCritico(
+    override fun notificarCritico(
         galponId: Int,
         nombre: String,
         temperatura: String,

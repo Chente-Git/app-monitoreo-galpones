@@ -30,13 +30,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.galpones.domain.model.Rol
 import com.duoc.galpones.ui.components.CampoFormulario
 import com.duoc.galpones.ui.components.MensajeErrorAnimado
+import com.duoc.galpones.ui.components.contenedorApp
 
 /** Pantalla de inicio de sesión: correo, clave y perfil. Si todo es válido pasa a Inicio. */
 @Composable
 fun LoginScreen(
     onIngresoExitoso: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: LoginViewModel = viewModel()
+    viewModel: LoginViewModel = viewModel(
+        factory = LoginViewModel.Factory(contenedorApp().usuarioRepository)
+    )
 ) {
     val estado by viewModel.estado.collectAsState()
 

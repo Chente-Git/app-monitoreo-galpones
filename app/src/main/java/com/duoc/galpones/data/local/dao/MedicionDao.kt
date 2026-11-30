@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.duoc.galpones.data.local.entity.MedicionEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -28,9 +29,14 @@ interface MedicionDao {
     @Query("SELECT * FROM mediciones WHERE galponId = :galponId ORDER BY fechaHora DESC")
     fun observarPorGalpon(galponId: Int): Flow<List<MedicionEntity>>
 
-    /** Sirve para saber si la tabla está vacía y cargar los datos iniciales. */
-    @Query("SELECT COUNT(*) FROM mediciones")
-    suspend fun contar(): Int
+    @Query("DELETE FROM mediciones")
+    suspend fun eliminarTodas()
+
+    @Transaction
+    suspend fun reemplazarTodas(mediciones: List<MedicionEntity>) {
+        eliminarTodas()
+        insertarTodas(mediciones)
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertarTodas(mediciones: List<MedicionEntity>)

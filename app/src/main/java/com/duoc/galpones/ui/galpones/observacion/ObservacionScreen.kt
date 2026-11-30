@@ -35,17 +35,19 @@ import com.duoc.galpones.ui.components.SelectorGalpon
 import com.duoc.galpones.ui.components.contenedorApp
 import kotlinx.coroutines.delay
 
-/** Formulario para registrar una observación sobre un galpón. Al guardar confirma y vuelve atrás. */
+/** Formulario para crear o editar una observación. Al guardar confirma y vuelve atrás. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ObservacionScreen(
     onGuardado: () -> Unit,
     onCancelar: () -> Unit,
     modifier: Modifier = Modifier,
+    observacionId: Long = 0,
     viewModel: ObservacionViewModel = viewModel(
         factory = ObservacionViewModel.Factory(
             contenedorApp().galponRepository,
-            contenedorApp().observacionRepository
+            contenedorApp().observacionRepository,
+            observacionId
         )
     )
 ) {
@@ -64,7 +66,9 @@ fun ObservacionScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Registrar observación") },
+                title = {
+                    Text(if (estado.editando) "Editar observación" else "Registrar observación")
+                },
                 navigationIcon = {
                     IconButton(onClick = onCancelar) {
                         Icon(

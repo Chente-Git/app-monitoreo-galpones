@@ -3,6 +3,7 @@ package com.duoc.galpones.ui.alertas
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.duoc.galpones.domain.intentar
 import com.duoc.galpones.domain.model.Alerta
 import com.duoc.galpones.domain.model.EstadoAlerta
 import com.duoc.galpones.domain.model.EstadoGalpon
@@ -29,13 +30,14 @@ data class AlertaUi(
     val hora: String
 )
 
-/** Estado de la pantalla Alertas: si está cargando y la lista de alertas activas. */
+/** Estado de la pantalla Alertas: lista de alertas activas y conexión con el servidor. */
 data class AlertasUiState(
     val cargando: Boolean = true,
-    val alertas: List<AlertaUi> = emptyList()
+    val alertas: List<AlertaUi> = emptyList(),
+    val sinServidor: Boolean = false
 )
 
-/** Carga las alertas la primera vez y luego sigue las alertas activas desde Room. */
+/** Muestra las alertas activas guardadas en Room y las actualiza desde el servidor. */
 class AlertasViewModel(
     private val repositorio: AlertaRepository
 ) : ViewModel() {
@@ -48,11 +50,20 @@ class AlertasViewModel(
     private val formatoHora = SimpleDateFormat("HH:mm", local)
 
     init {
+        // Una corrutina muestra lo guardado en Room...
         viewModelScope.launch {
-            repositorio.cargarInicialesSiVacio()
             repositorio.observarActivas().collect { lista ->
                 _estado.update { it.copy(cargando = false, alertas = lista.map(::aUi)) }
             }
+        }
+        actualizar()
+    }
+
+    /** ...y esta pide al servidor las alertas nuevas. */
+    fun actualizar() {
+        viewModelScope.launch {
+            val funciono = intentar { repositorio.sincronizar() }
+            _estado.update { it.copy(sinServidor = !funciono) }
         }
     }
 

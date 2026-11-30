@@ -15,7 +15,7 @@ import com.duoc.galpones.data.local.entity.GalponEntity
 import com.duoc.galpones.data.local.entity.MedicionEntity
 import com.duoc.galpones.data.local.entity.ObservacionEntity
 
-/** Base de datos Room. Si sube la versión se borra y se recarga desde la FakeApi. */
+/** Base de datos Room. Si sube la versión se borra y se vuelve a descargar del servidor. */
 @Database(
     entities = [
         AlertaEntity::class,

@@ -62,7 +62,7 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         }
     ) {
 
-        // Rutas del módulo Alertas y Acciones (Integrante B): login, alertas, acción y resumen.
+        // Rutas del módulo Alertas y Acciones: login, alertas, acción y resumen.
         composable(Rutas.LOGIN) {
             LoginScreen(
                 // Al ingresar se borra Login de la pila, para que "atrás" no vuelva al formulario.
@@ -100,7 +100,7 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
             ResumenScreen(onVolver = volver, modifier = Modifier.statusBarsPadding())
         }
 
-        // ---- Integrante A: módulo Monitoreo ----
+        // ---- Módulo Monitoreo ----
         composable(Rutas.INICIO) {
             // Solo jefatura ve la opción Resumen; para los demás onResumen es null y el menú no la muestra.
             val esJefatura = SesionActual.usuario?.rol == Rol.JEFATURA
@@ -137,6 +137,7 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 onHistorial = { navController.navigate(Rutas.HISTORIAL) },
                 onUmbrales = { navController.navigate(Rutas.UMBRALES) },
                 onObservacion = { navController.navigate(Rutas.OBSERVACION) },
+                onEditarObservacion = { id -> navController.navigate(Rutas.editarObservacion(id)) },
                 modifier = Modifier.statusBarsPadding()
             )
         }
@@ -155,6 +156,19 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
 
         composable(Rutas.OBSERVACION) {
             ObservacionScreen(
+                onGuardado = volver,
+                onCancelar = volver,
+                modifier = Modifier.statusBarsPadding()
+            )
+        }
+
+        // Misma pantalla que registrar, pero con el id de la observación a editar.
+        composable(
+            route = Rutas.EDITAR_OBSERVACION,
+            arguments = listOf(navArgument(Rutas.ARG_OBSERVACION_ID) { type = NavType.LongType })
+        ) { entrada ->
+            ObservacionScreen(
+                observacionId = entrada.arguments?.getLong(Rutas.ARG_OBSERVACION_ID) ?: 0L,
                 onGuardado = volver,
                 onCancelar = volver,
                 modifier = Modifier.statusBarsPadding()

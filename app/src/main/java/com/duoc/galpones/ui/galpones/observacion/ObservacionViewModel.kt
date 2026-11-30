@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 
 /** Estado del formulario de observación: galpón, texto, errores y si está guardando. */
 data class ObservacionUiState(
+    val editando: Boolean = false,
     val galpones: List<OpcionGalpon> = emptyList(),
     val galponId: Int? = null,
     val descripcion: String = "",
@@ -26,14 +27,20 @@ data class ObservacionUiState(
     val guardadoExitoso: Boolean = false
 )
 
-/** Maneja el formulario de observación: valida con ValidadorObservacion y guarda en Room. */
+/**
+ * Formulario de observación. Sirve para crear (observacionId = 0) o para editar una existente.
+ */
 class ObservacionViewModel(
     galponRepositorio: GalponRepository,
-    private val observacionRepositorio: ObservacionRepository
+    private val observacionRepositorio: ObservacionRepository,
+    private val observacionId: Long = 0
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(ObservacionUiState())
     val estado: StateFlow<ObservacionUiState> = _estado.asStateFlow()
+
+    /** Al editar se conserva la fecha en que se creó la observación. */
+    private var fechaOriginal: Long? = null
 
     init {
         viewModelScope.launch {
@@ -41,6 +48,22 @@ class ObservacionViewModel(
                 _estado.update {
                     it.copy(galpones = lista.map { g -> OpcionGalpon(g.id, "${g.nombre} · ${g.granja}") })
                 }
+            }
+        }
+        if (observacionId != 0L) cargarParaEditar()
+    }
+
+    /** Rellena el formulario con los datos de la observación que se va a editar. */
+    private fun cargarParaEditar() {
+        viewModelScope.launch {
+            val observacion = observacionRepositorio.obtenerPorId(observacionId) ?: return@launch
+            fechaOriginal = observacion.fechaHora
+            _estado.update {
+                it.copy(
+                    editando = true,
+                    galponId = observacion.galponId,
+                    descripcion = observacion.descripcion
+                )
             }
         }
     }
@@ -76,13 +99,18 @@ class ObservacionViewModel(
         viewModelScope.launch {
             _estado.update { it.copy(guardando = true, errorGeneral = null) }
             try {
-                observacionRepositorio.registrar(
-                    Observacion(
-                        galponId = galponId,
-                        descripcion = actual.descripcion.trim(),
-                        fechaHora = System.currentTimeMillis()
-                    )
+                val observacion = Observacion(
+                    id = observacionId,
+                    galponId = galponId,
+                    descripcion = actual.descripcion.trim(),
+                    fechaHora = fechaOriginal ?: System.currentTimeMillis()
                 )
+                // Con id 0 es una observación nueva; con otro id se actualiza.
+                if (observacionId == 0L) {
+                    observacionRepositorio.registrar(observacion)
+                } else {
+                    observacionRepositorio.actualizar(observacion)
+                }
                 _estado.update { it.copy(guardando = false, guardadoExitoso = true) }
             } catch (e: Exception) {
                 _estado.update {
@@ -115,10 +143,11 @@ class ObservacionViewModel(
     /** Fábrica que entrega las dependencias al ViewModel, porque Android no le pasa parámetros solo. */
     class Factory(
         private val galponRepositorio: GalponRepository,
-        private val observacionRepositorio: ObservacionRepository
+        private val observacionRepositorio: ObservacionRepository,
+        private val observacionId: Long = 0
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            ObservacionViewModel(galponRepositorio, observacionRepositorio) as T
+            ObservacionViewModel(galponRepositorio, observacionRepositorio, observacionId) as T
     }
 }

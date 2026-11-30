@@ -1,27 +1,23 @@
 package com.duoc.galpones.data.repository
 
-import com.duoc.galpones.data.fakeapi.FakeGalponesApi
 import com.duoc.galpones.data.local.dao.GalponDao
 import com.duoc.galpones.data.local.dao.MedicionDao
 import com.duoc.galpones.data.mapper.toDomain
 import com.duoc.galpones.data.mapper.toEntity
+import com.duoc.galpones.data.remote.GalponesApiService
+import com.duoc.galpones.data.remote.UmbralesRequest
 import com.duoc.galpones.domain.model.Galpon
 import com.duoc.galpones.domain.model.Medicion
 import com.duoc.galpones.domain.repository.GalponRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
-/** Fuente de galpones y mediciones: la UI lee de Room y la FakeApi solo llena tablas vacías. */
+/** La UI siempre lee de Room; el servidor actualiza Room. Así la app funciona sin conexión. */
 class GalponRepositoryImpl(
     private val galponDao: GalponDao,
     private val medicionDao: MedicionDao,
-    private val api: FakeGalponesApi
+    private val api: GalponesApiService
 ) : GalponRepository {
-
-    /** Evita que dos llamadas a la vez carguen los datos iniciales duplicados. */
-    private val mutex = Mutex()
 
     override fun observarGalpones(): Flow<List<Galpon>> =
         galponDao.observarTodos().map { lista -> lista.map { it.toDomain() } }
@@ -45,23 +41,22 @@ class GalponRepositoryImpl(
         return origen.map { lista -> lista.map { it.toDomain() } }
     }
 
+    /** Primero el servidor: si falla, lanza error y Room no cambia. */
     override suspend fun actualizarUmbrales(
         id: Int,
         tempMin: Double,
         tempMax: Double,
         humMin: Double,
         humMax: Double
-    ) = galponDao.actualizarUmbrales(id, tempMin, tempMax, humMin, humMax)
+    ) {
+        api.actualizarUmbrales(id, UmbralesRequest(tempMin, tempMax, humMin, humMax))
+        galponDao.actualizarUmbrales(id, tempMin, tempMax, humMin, humMax)
+    }
 
-    override suspend fun cargarInicialesSiVacio() {
-        mutex.withLock {
-            // Se revisa dentro del candado: la segunda llamada ya encuentra la tabla llena.
-            if (galponDao.contar() == 0) {
-                galponDao.insertarTodos(api.obtenerGalpones().map { it.toEntity() })
-            }
-            if (medicionDao.contar() == 0) {
-                medicionDao.insertarTodas(api.obtenerMediciones().map { it.toEntity() })
-            }
-        }
+    override suspend fun sincronizar() {
+        val galpones = api.obtenerGalpones()
+        val mediciones = api.obtenerMediciones()
+        galponDao.reemplazarTodos(galpones.map { it.toEntity() })
+        medicionDao.reemplazarTodas(mediciones.map { it.toEntity() })
     }
 }

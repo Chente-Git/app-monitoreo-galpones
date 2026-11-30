@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.galpones.GalponesApp
+import com.duoc.galpones.ui.components.AvisoSinServidor
 import com.duoc.galpones.ui.components.BarraSuperiorVolver
 import com.duoc.galpones.ui.components.colorSemaforo
 import com.duoc.galpones.ui.permisos.DialogoPermisoRechazado
@@ -88,23 +89,28 @@ fun AlertasScreen(
         topBar = { BarraSuperiorVolver(titulo = "Alertas activas", onVolver = onVolver) }
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            when {
-                estado.cargando -> CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center)
-                )
-                estado.alertas.isEmpty() -> Text(
-                    text = "No hay alertas activas",
-                    modifier = Modifier.align(Alignment.Center)
-                )
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(estado.alertas, key = { it.id }) { alerta ->
-                        TarjetaAlerta(
-                            alerta = alerta,
-                            onClick = { onAlertaClick(alerta.id) }
+            Column {
+                AvisoSinServidor(visible = estado.sinServidor)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    when {
+                        estado.cargando -> CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center)
                         )
+                        estado.alertas.isEmpty() -> Text(
+                            text = "No hay alertas activas",
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                        else -> LazyColumn(
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(estado.alertas, key = { it.id }) { alerta ->
+                                TarjetaAlerta(
+                                    alerta = alerta,
+                                    onClick = { onAlertaClick(alerta.id) }
+                                )
+                            }
+                        }
                     }
                 }
             }

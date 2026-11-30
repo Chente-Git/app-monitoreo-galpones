@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.duoc.galpones.data.local.entity.GalponEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -17,9 +18,15 @@ interface GalponDao {
     @Query("SELECT * FROM galpones WHERE id = :id")
     fun observarPorId(id: Int): Flow<GalponEntity?>
 
-    /** Sirve para saber si la tabla está vacía y cargar los datos iniciales. */
-    @Query("SELECT COUNT(*) FROM galpones")
-    suspend fun contar(): Int
+    @Query("DELETE FROM galpones")
+    suspend fun eliminarTodos()
+
+    /** Borra e inserta en una sola transacción: la pantalla nunca ve la tabla vacía. */
+    @Transaction
+    suspend fun reemplazarTodos(galpones: List<GalponEntity>) {
+        eliminarTodos()
+        insertarTodos(galpones)
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertarTodos(galpones: List<GalponEntity>)

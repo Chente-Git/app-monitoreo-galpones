@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duoc.galpones.domain.CalculadorEstado
+import com.duoc.galpones.domain.Notificador
+import com.duoc.galpones.domain.Vibracion
+import com.duoc.galpones.domain.intentar
+import com.duoc.galpones.domain.repository.ClimaRepository
 import com.duoc.galpones.domain.model.EstadoGalpon
 import com.duoc.galpones.domain.model.Galpon
 import com.duoc.galpones.domain.model.Medicion
 import com.duoc.galpones.domain.repository.GalponRepository
-import com.duoc.galpones.platform.notificaciones.NotificadorCritico
-import com.duoc.galpones.platform.vibracion.Vibrador
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,17 +33,20 @@ data class GalponUi(
     val estado: EstadoGalpon
 )
 
-/** Estado de la pantalla Inicio: si está cargando y la lista de galpones. */
+/** Estado de la pantalla Inicio: lista de galpones, clima exterior y conexión con el servidor. */
 data class InicioUiState(
     val cargando: Boolean = true,
-    val galpones: List<GalponUi> = emptyList()
+    val galpones: List<GalponUi> = emptyList(),
+    val sinServidor: Boolean = false,
+    val clima: String = "Consultando…"
 )
 
 /** Prepara la lista de Inicio y avisa (notificación y vibración) cuando un galpón entra en crítico. */
 class InicioViewModel(
     private val repositorio: GalponRepository,
-    private val notificador: NotificadorCritico,
-    private val vibrador: Vibrador
+    private val climaRepositorio: ClimaRepository,
+    private val notificador: Notificador,
+    private val vibrador: Vibracion
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(InicioUiState())
@@ -55,7 +60,6 @@ class InicioViewModel(
 
     init {
         viewModelScope.launch {
-            repositorio.cargarInicialesSiVacio()
             // Une galpones y últimas mediciones: cada cambio en Room recalcula la lista.
             combine(
                 repositorio.observarGalpones(),
@@ -68,6 +72,30 @@ class InicioViewModel(
                 _estado.update { it.copy(cargando = false, galpones = lista) }
                 avisarCriticos(lista)
             }
+        }
+        cargarClima()
+    }
+
+    /** Pide datos nuevos al servidor. La pantalla lo llama cada 10 segundos. */
+    fun actualizar() {
+        viewModelScope.launch {
+            // Si falla, se siguen mostrando los datos guardados en Room.
+            val funciono = intentar { repositorio.sincronizar() }
+            _estado.update { it.copy(sinServidor = !funciono) }
+        }
+    }
+
+    /** Consulta la API externa. Si falla, solo afecta a la tarjeta del clima. */
+    fun cargarClima() {
+        viewModelScope.launch {
+            val funciono = intentar {
+                val clima = climaRepositorio.obtenerClimaActual()
+                val texto = String.format(
+                    local, "%.1f °C · Humedad %.0f %%", clima.temperatura, clima.humedad
+                )
+                _estado.update { it.copy(clima = texto) }
+            }
+            if (!funciono) _estado.update { it.copy(clima = "No disponible") }
         }
     }
 
@@ -123,12 +151,13 @@ class InicioViewModel(
     /** Fábrica que entrega las dependencias al ViewModel, porque Android no le pasa parámetros solo. */
     class Factory(
         private val repositorio: GalponRepository,
-        private val notificador: NotificadorCritico,
-        private val vibrador: Vibrador
+        private val climaRepositorio: ClimaRepository,
+        private val notificador: Notificador,
+        private val vibrador: Vibracion
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            InicioViewModel(repositorio, notificador, vibrador) as T
+            InicioViewModel(repositorio, climaRepositorio, notificador, vibrador) as T
     }
 
     private companion object {

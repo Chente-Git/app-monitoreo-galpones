@@ -4,13 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duoc.galpones.domain.CalculadorEstado
+import com.duoc.galpones.domain.intentar
 import com.duoc.galpones.domain.model.EstadoGalpon
 import com.duoc.galpones.domain.repository.GalponRepository
 import com.duoc.galpones.domain.repository.ObservacionRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -34,24 +37,42 @@ data class DetalleUiState(
     val actualizacion: String = "sin datos",
     val umbralTemperatura: String = "",
     val umbralHumedad: String = "",
-    val observaciones: List<ObservacionUi> = emptyList()
+    val observaciones: List<ObservacionUi> = emptyList(),
+    val errorEliminar: String? = null
 )
 
 /** Junta galpón, última medición y observaciones en un solo estado para Detalle. */
 class DetalleViewModel(
     galponId: Int,
     galponRepositorio: GalponRepository,
-    observacionRepositorio: ObservacionRepository
+    private val observacionRepositorio: ObservacionRepository
 ) : ViewModel() {
 
     private val local = Locale("es", "CL")
     private val formatoFecha = SimpleDateFormat("dd-MM-yyyy · HH:mm", local)
 
+    private val errorEliminar = MutableStateFlow<String?>(null)
+
+    init {
+        // Trae del servidor las observaciones nuevas.
+        viewModelScope.launch { intentar { observacionRepositorio.sincronizar() } }
+    }
+
+    /** Elimina la observación en el servidor y en Room. */
+    fun eliminarObservacion(id: Long) {
+        viewModelScope.launch {
+            errorEliminar.value = null
+            val funciono = intentar { observacionRepositorio.eliminar(id) }
+            if (!funciono) errorEliminar.value = "No se pudo eliminar. Revisa el servidor."
+        }
+    }
+
     val estado: StateFlow<DetalleUiState> = combine(
         galponRepositorio.observarGalpon(galponId),
         galponRepositorio.observarUltimaMedicion(galponId),
-        observacionRepositorio.observarPorGalpon(galponId)
-    ) { galpon, medicion, observaciones ->
+        observacionRepositorio.observarPorGalpon(galponId),
+        errorEliminar
+    ) { galpon, medicion, observaciones, error ->
         if (galpon == null) {
             DetalleUiState(cargando = false, encontrado = false)
         } else {
@@ -69,6 +90,7 @@ class DetalleViewModel(
                 actualizacion = medicion?.let { formatoFecha.format(Date(it.fechaHora)) } ?: "sin datos",
                 umbralTemperatura = String.format(local, "%.1f a %.1f °C", galpon.tempMin, galpon.tempMax),
                 umbralHumedad = String.format(local, "%.0f a %.0f %%", galpon.humMin, galpon.humMax),
+                errorEliminar = error,
                 observaciones = observaciones.map {
                     ObservacionUi(
                         id = it.id,

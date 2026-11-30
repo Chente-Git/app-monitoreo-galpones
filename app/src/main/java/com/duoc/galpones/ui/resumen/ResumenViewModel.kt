@@ -3,6 +3,7 @@ package com.duoc.galpones.ui.resumen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.duoc.galpones.domain.intentar
 import com.duoc.galpones.domain.model.EstadoAlerta
 import com.duoc.galpones.domain.model.EstadoGalpon
 import com.duoc.galpones.domain.repository.AlertaRepository
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -38,6 +40,11 @@ class ResumenViewModel(
 ) : ViewModel() {
 
     private val formatoFecha = SimpleDateFormat("dd-MM-yyyy · HH:mm", Locale("es", "CL"))
+
+    init {
+        // Pide las alertas al servidor; si falla, el resumen usa lo guardado en Room.
+        viewModelScope.launch { intentar { repositorio.sincronizar() } }
+    }
 
     val estado: StateFlow<ResumenUiState> = combine(
         repositorio.contarPorEstado(EstadoAlerta.PENDIENTE),

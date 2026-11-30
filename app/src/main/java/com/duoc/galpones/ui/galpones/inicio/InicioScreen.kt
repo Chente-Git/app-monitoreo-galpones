@@ -3,6 +3,7 @@ package com.duoc.galpones.ui.galpones.inicio
 import android.Manifest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,13 +32,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.duoc.galpones.ui.components.AvisoSinServidor
 import com.duoc.galpones.ui.components.EstadoVacio
+import com.duoc.galpones.ui.components.TarjetaClima
 import com.duoc.galpones.ui.components.TarjetaGalpon
 import com.duoc.galpones.ui.components.contenedorApp
 import com.duoc.galpones.ui.permisos.DialogoPermisoRechazado
 import com.duoc.galpones.ui.permisos.PermisosSesion
 import com.duoc.galpones.ui.permisos.ResultadoPermiso
 import com.duoc.galpones.ui.permisos.rememberManejadorPermiso
+import kotlinx.coroutines.delay
 
 /** Lista de galpones con su semáforo. También pide el permiso de notificaciones y ofrece el menú. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +58,7 @@ fun InicioScreen(
     viewModel: InicioViewModel = viewModel(
         factory = InicioViewModel.Factory(
             contenedorApp().galponRepository,
+            contenedorApp().climaRepository,
             contenedorApp().notificadorCritico,
             contenedorApp().vibrador
         )
@@ -85,6 +90,14 @@ fun InicioScreen(
                 rechazoPermanente = true
                 mostrarDialogo = true
             }
+        }
+    }
+
+    // Mientras Inicio está visible pide datos nuevos al servidor cada 10 segundos.
+    LaunchedEffect(Unit) {
+        while (true) {
+            viewModel.actualizar()
+            delay(10_000)
         }
     }
 
@@ -152,28 +165,32 @@ fun InicioScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            when {
-                estado.cargando -> CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center)
-                )
-                estado.galpones.isEmpty() -> EstadoVacio(
-                    titulo = "No hay galpones registrados",
-                    mensaje = "Cuando se carguen los datos, aparecerán aquí."
-                )
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(estado.galpones, key = { it.id }) { galpon ->
-                        TarjetaGalpon(
-                            nombre = galpon.nombre,
-                            granja = galpon.granja,
-                            temperatura = galpon.temperatura,
-                            humedad = galpon.humedad,
-                            actualizacion = galpon.actualizacion,
-                            estado = galpon.estado,
-                            onClick = { onGalponClick(galpon.id) }
-                        )
+            Column {
+                AvisoSinServidor(visible = estado.sinServidor)
+                when {
+                    estado.cargando -> Box(modifier = Modifier.fillMaxSize()) {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    }
+                    estado.galpones.isEmpty() -> EstadoVacio(
+                        titulo = "No hay galpones registrados",
+                        mensaje = "Revisa que el servidor esté encendido."
+                    )
+                    else -> LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item { TarjetaClima(clima = estado.clima) }
+                        items(estado.galpones, key = { it.id }) { galpon ->
+                            TarjetaGalpon(
+                                nombre = galpon.nombre,
+                                granja = galpon.granja,
+                                temperatura = galpon.temperatura,
+                                humedad = galpon.humedad,
+                                actualizacion = galpon.actualizacion,
+                                estado = galpon.estado,
+                                onClick = { onGalponClick(galpon.id) }
+                            )
+                        }
                     }
                 }
             }

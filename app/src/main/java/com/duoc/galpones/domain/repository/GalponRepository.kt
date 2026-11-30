@@ -24,6 +24,6 @@ interface GalponRepository {
         humMax: Double
     )
 
-    /** Carga galpones y mediciones de la FakeApi a Room solo si las tablas están vacías. */
-    suspend fun cargarInicialesSiVacio()
+    /** Descarga galpones y mediciones del servidor y los guarda en Room. */
+    suspend fun sincronizar()
 }
