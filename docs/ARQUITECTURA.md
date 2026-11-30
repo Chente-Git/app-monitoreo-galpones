@@ -2,62 +2,54 @@
 
 ## Visión general
 
-Aplicación Android en Kotlin con Jetpack Compose. Arquitectura **MVVM** con inyección de dependencias manual mediante un `AppContainer`. La UI lee desde Room; las FakeApi solo alimentan la base cuando las tablas están vacías. Esto hace que la app funcione sin conexión con los datos ya persistidos.
-
-## Capas
-
 ```
-domain/           reglas de negocio puras, sin dependencias de Android
-  model/          data class y enum
-  repository/     interfaces de repositorio
-  validation/     validadores de formulario con tests
-  CalculadorEstado  cálculo del semáforo
-  SesionActual      estado de la sesión en memoria
-
-data/             implementación de las interfaces de domain
-  fakeapi/        datos simulados con retardo
-  local/          Room (entidades, DAO, AppDatabase)
-  mapper/         conversión entre entidades Room y modelos de dominio
-  repository/     implementaciones concretas
-  red/            MonitorRed con ConnectivityManager
-
-platform/         recursos nativos de Android
-  notificaciones/ canal + NotificadorCritico
-  vibracion/      Vibrador
-
-di/               AppContainer: provee repositorios y servicios
-
-ui/
-  components/     piezas reutilizables (semáforo, campo de formulario, etc.)
-  navigation/     AppNavHost y rutas
-  permisos/       ManejadorPermiso + diálogo de rechazo
-  theme/          Material 3
-  <feature>/      <X>Screen + <X>ViewModel por pantalla (el <X>UiState va en el archivo del ViewModel)
+Pantalla (Compose) → ViewModel → Repositorio ─┬→ Retrofit → Microservicio → H2
+        ↑                                     └→ Room
+        └──────────── Flow (estado) ──────────────┘
 ```
 
-## Flujo de datos típico
+## Cómo viaja un dato
 
-1. `GalponesApp.onCreate()` arma el `AppContainer` y lanza una siembra en background: `cargarInicialesSiVacio()` solo escribe si las tablas están vacías, protegido por un `Mutex`.
-2. Cada pantalla obtiene los repositorios con `contenedorApp()` (helper composable que lee el `GalponesApp` del `LocalContext`) y se los entrega al ViewModel mediante su `Factory`. `LoginViewModel` es la excepción: consulta `FakeUsuariosApi` directamente, sin repositorio.
-3. El ViewModel expone un `StateFlow<XUiState>` que la pantalla observa con `collectAsState()`.
-4. Los eventos de UI llaman funciones del ViewModel. Las reglas de validación están en `domain/validation/`; el ViewModel invoca al validador y guarda los mensajes de error en el `UiState`. Los composables solo pintan ese estado.
+**Leer:** el repositorio descarga del servidor (`sincronizar`) y reemplaza la tabla de Room. La pantalla observa Room con `Flow`, así que se redibuja sola.
+
+**Escribir:** el repositorio envía el cambio al servidor y, solo si responde bien, actualiza Room. Si falla, el ViewModel muestra un mensaje y nada cambia.
+
+**Sin servidor:** se muestran los datos guardados y un aviso. No se puede iniciar sesión ni guardar cambios.
+
+**Tiempo real:** Inicio vuelve a pedir datos cada 10 segundos mientras está visible.
+
+## Capas de la app
+
+| Paquete | Responsabilidad |
+|---|---|
+| `domain` | Modelos, interfaces, validadores, cálculo del semáforo |
+| `data` | Retrofit, Room y repositorios |
+| `platform` | Notificaciones y vibración (detrás de las interfaces `Notificador` y `Vibracion`) |
+| `di` | `AppContainer` crea y entrega las dependencias |
+| `ui` | Pantallas y ViewModels |
+
+## Microservicios
+
+Cada uno tiene `controller` (endpoints), `service` (reglas), `repository` (JPA), `model` (tablas), `dto` (datos de entrada y salida) y `config` (datos iniciales).
 
 ## Regla del semáforo (CalculadorEstado)
 
-- Medición dentro del rango y lejos de los bordes → **Normal**.
-- Medición dentro del rango pero en el 10% más cercano a los extremos → **Advertencia**.
-- Medición fuera del rango → **Crítico**.
-- El estado del galpón es el máximo entre el estado de temperatura y el de humedad.
+- Dentro del rango y lejos de los bordes: **Normal**.
+- Dentro del rango, en el 10% más cercano a un extremo: **Advertencia**.
+- Fuera del rango: **Crítico**.
+- El estado del galpón es el peor entre temperatura y humedad.
 
-## Permisos y recursos nativos
+## Recursos nativos
 
-- `POST_NOTIFICATIONS` (Android 13+): se pide una vez por sesión, en la primera pantalla que se abre (Inicio o Alertas), mediante `PermisosSesion.notificacionesSolicitadas`. El rechazo permanente se detecta con `shouldShowRequestPermissionRationale`.
-- `VIBRATE`: no requiere diálogo de ejecución; se usa junto con la notificación crítica.
-- `ACCESS_NETWORK_STATE`: `MonitorRed` emite un `Flow<Boolean>` con la conectividad real y la UI muestra el banner "sin conexión".
+- `POST_NOTIFICATIONS` (Android 13+): se pide una vez por sesión.
+- `VIBRATE`: acompaña a la notificación crítica.
+- `ACCESS_NETWORK_STATE`: `MonitorRed` muestra el aviso "sin conexión".
 
-## Decisiones conscientes
+## Decisiones y limitaciones
 
-- **FakeApi + Room**: cumple el requisito académico y entrega lectura offline sin complicar la red real.
-- **AppContainer manual**: evita arrastrar Hilt/Dagger en un proyecto de esta escala.
-- **`SesionActual` como object**: simplifica el flujo para esta entrega. En una versión productiva pasaría a `SesionRepository` para poder testearlo y persistirlo.
-- **Clave en texto plano**: solo en el modelo `Usuario` de la FakeApi. Marcado con TODO en `Usuario.kt`.
+- **Contenedor manual** en vez de Hilt: menos código que explicar.
+- **H2 en archivo**: no hay que instalar un motor de base de datos.
+- **HTTP sin cifrar** (`usesCleartextTraffic`): solo porque los microservicios corren en local.
+- **Claves en texto plano** en `ms-alertas`: en producción deben guardarse con hash.
+- **Sin autenticación en los endpoints**: el login solo identifica al usuario dentro de la app.
+- **Sesión en memoria**: al cerrar la app hay que volver a entrar.
