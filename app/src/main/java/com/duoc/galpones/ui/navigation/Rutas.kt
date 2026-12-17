@@ -7,6 +7,10 @@ object Rutas {
     const val ARG_OBSERVACION_ID = "observacionId"
 
     const val LOGIN = "login"
+    const val REGISTRO = "registro"
+    const val RECUPERAR_CLAVE = "recuperar-clave"
+    const val PERFIL = "perfil"
+    const val USUARIOS = "usuarios"
     const val INICIO = "inicio"
     const val DETALLE = "detalle/{$ARG_GALPON_ID}"
     const val HISTORIAL = "historial"

@@ -17,6 +17,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.duoc.galpones.domain.SesionActual
 import com.duoc.galpones.ui.components.AvisoSinServidor
 import com.duoc.galpones.ui.components.EstadoVacio
 import com.duoc.galpones.ui.components.TarjetaClima
@@ -50,9 +52,11 @@ fun InicioScreen(
     onGalponClick: (Int) -> Unit,
     onAlertas: () -> Unit,
     onHistorial: () -> Unit,
-    onUmbrales: () -> Unit,
+    onUmbrales: (() -> Unit)?,
     onObservacion: () -> Unit,
     onResumen: (() -> Unit)?,
+    onUsuarios: (() -> Unit)?,
+    onPerfil: () -> Unit,
     onCerrarSesion: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: InicioViewModel = viewModel(
@@ -113,7 +117,16 @@ fun InicioScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Galpones") },
+                title = {
+                    Column {
+                        Text("Galpones")
+                        // Quién está conectado y con qué rol.
+                        Text(
+                            text = "${SesionActual.usuario?.nombre.orEmpty()} · ${SesionActual.perfil?.nombre.orEmpty()}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                },
                 actions = {
                     IconButton(onClick = onAlertas) {
                         Icon(
@@ -137,9 +150,16 @@ fun InicioScreen(
                                 onClick = { menuAbierto = false; onHistorial() }
                             )
                             DropdownMenuItem(
-                                text = { Text("Umbrales") },
-                                onClick = { menuAbierto = false; onUmbrales() }
+                                text = { Text("Mi perfil") },
+                                onClick = { menuAbierto = false; onPerfil() }
                             )
+                            // Las opciones en null no se muestran: dependen del rol.
+                            if (onUmbrales != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Umbrales") },
+                                    onClick = { menuAbierto = false; onUmbrales() }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Registrar observación") },
                                 onClick = { menuAbierto = false; onObservacion() }
@@ -148,6 +168,12 @@ fun InicioScreen(
                                 DropdownMenuItem(
                                     text = { Text("Resumen para jefatura") },
                                     onClick = { menuAbierto = false; onResumen() }
+                                )
+                            }
+                            if (onUsuarios != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Administrar usuarios") },
+                                    onClick = { menuAbierto = false; onUsuarios() }
                                 )
                             }
                             DropdownMenuItem(

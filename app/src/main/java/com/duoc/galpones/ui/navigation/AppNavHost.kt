@@ -14,7 +14,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.duoc.galpones.domain.SesionActual
-import com.duoc.galpones.domain.model.Rol
 import com.duoc.galpones.ui.accion.AccionScreen
 import com.duoc.galpones.ui.alertas.AlertasScreen
 import com.duoc.galpones.ui.galpones.detalle.DetalleScreen
@@ -23,6 +22,10 @@ import com.duoc.galpones.ui.galpones.inicio.InicioScreen
 import com.duoc.galpones.ui.galpones.observacion.ObservacionScreen
 import com.duoc.galpones.ui.galpones.umbrales.UmbralesScreen
 import com.duoc.galpones.ui.login.LoginScreen
+import com.duoc.galpones.ui.perfil.PerfilScreen
+import com.duoc.galpones.ui.recuperar.RecuperarClaveScreen
+import com.duoc.galpones.ui.registro.RegistroScreen
+import com.duoc.galpones.ui.usuarios.UsuariosScreen
 import com.duoc.galpones.ui.resumen.ResumenScreen
 
 private const val DURACION_TRANSICION = 300
@@ -62,7 +65,7 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         }
     ) {
 
-        // Rutas del módulo Alertas y Acciones: login, alertas, acción y resumen.
+        // ---- Módulo Usuarios: login, registro, recuperar clave, perfil y administración ----
         composable(Rutas.LOGIN) {
             LoginScreen(
                 // Al ingresar se borra Login de la pila, para que "atrás" no vuelva al formulario.
@@ -71,9 +74,29 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                         popUpTo(Rutas.LOGIN) { inclusive = true }
                     }
                 },
+                onRegistrarse = { navController.navigate(Rutas.REGISTRO) },
+                onRecuperarClave = { navController.navigate(Rutas.RECUPERAR_CLAVE) },
                 modifier = Modifier.statusBarsPadding()
             )
         }
+
+        composable(Rutas.REGISTRO) {
+            RegistroScreen(onVolver = volver, modifier = Modifier.statusBarsPadding())
+        }
+
+        composable(Rutas.RECUPERAR_CLAVE) {
+            RecuperarClaveScreen(onVolver = volver, modifier = Modifier.statusBarsPadding())
+        }
+
+        composable(Rutas.PERFIL) {
+            PerfilScreen(onVolver = volver, modifier = Modifier.statusBarsPadding())
+        }
+
+        composable(Rutas.USUARIOS) {
+            UsuariosScreen(onVolver = volver, modifier = Modifier.statusBarsPadding())
+        }
+
+        // ---- Módulo Alertas y Acciones ----
 
         composable(Rutas.ALERTAS) {
             AlertasScreen(
@@ -102,19 +125,24 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
 
         // ---- Módulo Monitoreo ----
         composable(Rutas.INICIO) {
-            // Solo jefatura ve la opción Resumen; para los demás onResumen es null y el menú no la muestra.
-            val esJefatura = SesionActual.usuario?.rol == Rol.JEFATURA
+            // Permisos por rol (polimorfismo): si el perfil no tiene el permiso, la acción
+            // queda en null y el menú no muestra esa opción.
+            val perfil = SesionActual.perfil
             InicioScreen(
                 onGalponClick = { id -> navController.navigate(Rutas.detalle(id)) },
                 onAlertas = { navController.navigate(Rutas.ALERTAS) },
                 onHistorial = { navController.navigate(Rutas.HISTORIAL) },
-                onUmbrales = { navController.navigate(Rutas.UMBRALES) },
+                onUmbrales = if (perfil?.puedeEditarUmbrales() == true) {
+                    { navController.navigate(Rutas.UMBRALES) }
+                } else null,
                 onObservacion = { navController.navigate(Rutas.OBSERVACION) },
-                onResumen = if (esJefatura) {
+                onResumen = if (perfil?.puedeVerResumen() == true) {
                     { navController.navigate(Rutas.RESUMEN) }
-                } else {
-                    null
-                },
+                } else null,
+                onUsuarios = if (perfil?.puedeAdministrarUsuarios() == true) {
+                    { navController.navigate(Rutas.USUARIOS) }
+                } else null,
+                onPerfil = { navController.navigate(Rutas.PERFIL) },
                 // Cerrar sesión borra al usuario y deja Login como única pantalla de la pila.
                 onCerrarSesion = {
                     SesionActual.cerrar()
@@ -135,7 +163,10 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 galponId = galponId,
                 onVolver = volver,
                 onHistorial = { navController.navigate(Rutas.HISTORIAL) },
-                onUmbrales = { navController.navigate(Rutas.UMBRALES) },
+                // Solo quien puede editar umbrales ve el botón.
+                onUmbrales = if (SesionActual.perfil?.puedeEditarUmbrales() == true) {
+                    { navController.navigate(Rutas.UMBRALES) }
+                } else null,
                 onObservacion = { navController.navigate(Rutas.OBSERVACION) },
                 onEditarObservacion = { id -> navController.navigate(Rutas.editarObservacion(id)) },
                 modifier = Modifier.statusBarsPadding()

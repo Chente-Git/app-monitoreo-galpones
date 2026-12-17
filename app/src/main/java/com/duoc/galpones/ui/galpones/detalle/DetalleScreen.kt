@@ -49,7 +49,7 @@ fun DetalleScreen(
     galponId: Int,
     onVolver: () -> Unit,
     onHistorial: () -> Unit,
-    onUmbrales: () -> Unit,
+    onUmbrales: (() -> Unit)?,
     onObservacion: () -> Unit,
     onEditarObservacion: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -160,8 +160,10 @@ fun DetalleScreen(
                     Button(onClick = onHistorial, modifier = Modifier.fillMaxWidth()) {
                         Text("Ver historial")
                     }
-                    OutlinedButton(onClick = onUmbrales, modifier = Modifier.fillMaxWidth()) {
-                        Text("Editar umbrales")
+                    if (onUmbrales != null) {
+                        OutlinedButton(onClick = onUmbrales, modifier = Modifier.fillMaxWidth()) {
+                            Text("Editar umbrales")
+                        }
                     }
                     OutlinedButton(onClick = onObservacion, modifier = Modifier.fillMaxWidth()) {
                         Text("Registrar observación")
