@@ -1,0 +1,6 @@
+.gradle/
+build/
+datos/
+.idea/
+local.properties
+.DS_Store
