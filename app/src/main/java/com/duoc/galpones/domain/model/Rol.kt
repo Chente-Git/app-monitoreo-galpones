@@ -1,8 +1,12 @@
 package com.duoc.galpones.domain.model
 
-/** Perfil con el que se inicia sesión. Solo JEFATURA ve el resumen. */
+/**
+ * Los cuatro roles que manda el servidor en el JSON.
+ * Lo que puede hacer cada uno está en la clase Perfil.
+ */
 enum class Rol {
     OPERARIO,
     SUPERVISOR,
-    JEFATURA
+    JEFATURA,
+    ADMINISTRADOR
 }
