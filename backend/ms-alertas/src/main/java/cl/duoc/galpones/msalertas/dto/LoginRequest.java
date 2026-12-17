@@ -1,13 +1,10 @@
 package cl.duoc.galpones.msalertas.dto;
 
-import cl.duoc.galpones.msalertas.model.Rol;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 
-/** Credenciales que envía la app. */
+/** Credenciales que envía la app. El rol no se envía: lo decide el servidor. */
 public record LoginRequest(
         @NotBlank String correo,
-        @NotBlank String clave,
-        @NotNull Rol rol
+        @NotBlank String clave
 ) {
 }
