@@ -18,13 +18,15 @@ Pantalla (Compose) → ViewModel → Repositorio ─┬→ Retrofit → Microser
 
 **Tiempo real:** Inicio vuelve a pedir datos cada 10 segundos mientras está visible.
 
+**Usuarios:** no pasan por Room. El login, registro, perfil y administración van directo al servidor; el usuario conectado queda en memoria en `SesionActual`.
+
 ## Capas de la app
 
 | Paquete | Responsabilidad |
 |---|---|
-| `domain` | Modelos, interfaces, validadores, cálculo del semáforo |
+| `domain` | Modelos, roles (`Perfil`), interfaces, validadores, excepciones y cálculo del semáforo |
 | `data` | Retrofit, Room y repositorios |
-| `platform` | Notificaciones y vibración (detrás de las interfaces `Notificador` y `Vibracion`) |
+| `platform` | Cámara (`FotoPerfil`), notificaciones y vibración (detrás de las interfaces `Notificador` y `Vibracion`) |
 | `di` | `AppContainer` crea y entrega las dependencias |
 | `ui` | Pantallas y ViewModels |
 
@@ -39,8 +41,21 @@ Cada uno tiene `controller` (endpoints), `service` (reglas), `repository` (JPA),
 - Fuera del rango: **Crítico**.
 - El estado del galpón es el peor entre temperatura y humedad.
 
+## Roles (herencia y polimorfismo)
+
+```
+Perfil (abstracta)
+├── Operario
+└── Supervisor            + editar umbrales
+    └── Jefatura          + ver resumen
+        └── Administrador + administrar usuarios
+```
+
+`SesionActual.perfil` crea el objeto que corresponde al rol del usuario. `AppNavHost` le pregunta los permisos y, si no tiene uno, pasa `null` a la pantalla y la opción no aparece.
+
 ## Recursos nativos
 
+- `CAMERA`: se pide al tocar "Tomar foto" en Mi perfil. La foto se guarda en la memoria interna.
 - `POST_NOTIFICATIONS` (Android 13+): se pide una vez por sesión.
 - `VIBRATE`: acompaña a la notificación crítica.
 - `ACCESS_NETWORK_STATE`: `MonitorRed` muestra el aviso "sin conexión".
@@ -51,5 +66,6 @@ Cada uno tiene `controller` (endpoints), `service` (reglas), `repository` (JPA),
 - **H2 en archivo**: no hay que instalar un motor de base de datos.
 - **HTTP sin cifrar** (`usesCleartextTraffic`): solo porque los microservicios corren en local.
 - **Claves en texto plano** en `ms-alertas`: en producción deben guardarse con hash.
-- **Sin autenticación en los endpoints**: el login solo identifica al usuario dentro de la app.
+- **Sin autenticación en los endpoints**: el login solo identifica al usuario dentro de la app; los permisos por rol se aplican en la app.
+- **Recuperar clave simulada**: el servidor devuelve la clave temporal en vez de enviarla por correo.
 - **Sesión en memoria**: al cerrar la app hay que volver a entrar.
