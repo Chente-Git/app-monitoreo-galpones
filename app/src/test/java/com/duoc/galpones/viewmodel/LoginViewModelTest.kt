@@ -3,7 +3,6 @@ package com.duoc.galpones.viewmodel
 import com.duoc.galpones.dobles.ReglaCorrutinas
 import com.duoc.galpones.dobles.UsuarioRepositoryFalso
 import com.duoc.galpones.domain.SesionActual
-import com.duoc.galpones.domain.model.Rol
 import com.duoc.galpones.ui.login.LoginViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,7 +26,6 @@ class LoginViewModelTest {
     private fun escribir(clave: String) {
         viewModel.onCorreoChange("operario@galpones.cl")
         viewModel.onClaveChange(clave)
-        viewModel.onPerfilChange(Rol.OPERARIO)
     }
 
     @Test
@@ -37,7 +35,6 @@ class LoginViewModelTest {
         val estado = viewModel.estado.value
         assertNotNull(estado.errorCorreo)
         assertNotNull(estado.errorClave)
-        assertNotNull(estado.errorPerfil)
     }
 
     @Test
@@ -50,6 +47,7 @@ class LoginViewModelTest {
 
         viewModel.ingresoProcesado()
         assertEquals(false, viewModel.estado.value.ingresoExitoso)
+        assertEquals("", viewModel.estado.value.clave)
     }
 
     @Test
@@ -57,7 +55,7 @@ class LoginViewModelTest {
         escribir("Equivocada1")
         viewModel.onIngresar()
 
-        assertEquals("Correo, clave o perfil incorrectos", viewModel.estado.value.errorGeneral)
+        assertEquals("Correo o clave incorrectos", viewModel.estado.value.errorGeneral)
         assertNull(SesionActual.usuario)
     }
 

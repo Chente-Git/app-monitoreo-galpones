@@ -3,7 +3,7 @@ package com.duoc.galpones.data.remote
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
-/** Crea los tres clientes Retrofit: dos microservicios propios y una API externa. */
+/** Crea los clientes Retrofit de los dos microservicios propios y de la API externa. */
 object ClienteRetrofit {
 
     /**
@@ -22,6 +22,11 @@ object ClienteRetrofit {
 
     val alertasApi: AlertasApiService by lazy {
         crear(URL_ALERTAS).create(AlertasApiService::class.java)
+    }
+
+    /** Usuarios también vive en ms-alertas (puerto 8082). */
+    val usuariosApi: UsuariosApiService by lazy {
+        crear(URL_ALERTAS).create(UsuariosApiService::class.java)
     }
 
     val climaApi: ClimaApiService by lazy {

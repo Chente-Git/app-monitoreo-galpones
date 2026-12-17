@@ -7,6 +7,12 @@ import com.duoc.galpones.data.remote.ClimaResponse
 import com.duoc.galpones.data.remote.EstadoRequest
 import com.duoc.galpones.data.remote.GalponesApiService
 import com.duoc.galpones.data.remote.LoginRequest
+import com.duoc.galpones.data.remote.PerfilRequest
+import com.duoc.galpones.data.remote.RecuperarRequest
+import com.duoc.galpones.data.remote.RecuperarResponse
+import com.duoc.galpones.data.remote.RegistroRequest
+import com.duoc.galpones.data.remote.RolRequest
+import com.duoc.galpones.data.remote.UsuariosApiService
 import com.duoc.galpones.data.remote.UmbralesRequest
 import com.duoc.galpones.domain.model.Accion
 import com.duoc.galpones.domain.model.Observacion
@@ -50,8 +56,6 @@ class GalponesApiFalsa : GalponesApiService {
 }
 
 class AlertasApiFalsa : AlertasApiService {
-    /** Código HTTP de error que debe devolver el login; null significa éxito. */
-    var codigoLogin: Int? = null
     var estadoEnviado: EstadoRequest? = null
 
     override suspend fun obtenerAlertas() = listOf(alertaDePrueba(1), alertaDePrueba(2))
@@ -60,12 +64,54 @@ class AlertasApiFalsa : AlertasApiService {
         alertaDePrueba(id).also { estadoEnviado = estado }
 
     override suspend fun crearAccion(accion: Accion) = accion.copy(id = 50)
+}
 
-    override suspend fun iniciarSesion(credenciales: LoginRequest): Usuario {
-        codigoLogin?.let {
-            throw HttpException(Response.error<Usuario>(it, "".toResponseBody(null)))
-        }
-        return Usuario(1, "Carlos", credenciales.correo, Rol.OPERARIO)
+/** Simula ms-alertas/usuarios. codigoError != null hace que todo responda con ese código HTTP. */
+class UsuariosApiFalsa : UsuariosApiService {
+    var codigoError: Int? = null
+    var idEliminado: Int? = null
+    var rolEnviado: Rol? = null
+    var perfilEnviado: PerfilRequest? = null
+
+    private fun revisar() {
+        codigoError?.let { throw HttpException(Response.error<Any>(it, "".toResponseBody(null))) }
+    }
+
+    override suspend fun iniciarSesion(datos: LoginRequest): Usuario {
+        revisar()
+        return Usuario(1, "Carlos", datos.correo, Rol.OPERARIO)
+    }
+
+    override suspend fun registrar(datos: RegistroRequest): Usuario {
+        revisar()
+        return Usuario(9, datos.nombre, datos.correo, Rol.OPERARIO)
+    }
+
+    override suspend fun recuperarClave(datos: RecuperarRequest): RecuperarResponse {
+        revisar()
+        return RecuperarResponse("Te enviamos una clave temporal", "Galpon1234")
+    }
+
+    override suspend fun listar(): List<Usuario> {
+        revisar()
+        return listOf(Usuario(1, "Carlos", "c@galpones.cl", Rol.OPERARIO))
+    }
+
+    override suspend fun actualizarPerfil(id: Int, datos: PerfilRequest): Usuario {
+        revisar()
+        perfilEnviado = datos
+        return Usuario(id, datos.nombre, datos.correo, Rol.OPERARIO)
+    }
+
+    override suspend fun cambiarRol(id: Int, datos: RolRequest): Usuario {
+        revisar()
+        rolEnviado = datos.rol
+        return Usuario(id, "Carlos", "c@galpones.cl", datos.rol)
+    }
+
+    override suspend fun eliminar(id: Int) {
+        revisar()
+        idEliminado = id
     }
 }
 

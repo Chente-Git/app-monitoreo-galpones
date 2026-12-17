@@ -1,7 +1,7 @@
 plugins {
     java
-    id("org.springframework.boot")
-    id("io.spring.dependency-management")
+    id("org.springframework.boot") version "4.1.1"
+    id("io.spring.dependency-management") version "1.1.7"
 }
 
 // Compila para Java 17 (sirve cualquier JDK 17 o superior).

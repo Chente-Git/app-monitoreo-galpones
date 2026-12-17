@@ -17,6 +17,7 @@ import com.duoc.galpones.domain.repository.ClimaRepository
 import com.duoc.galpones.domain.repository.GalponRepository
 import com.duoc.galpones.domain.repository.ObservacionRepository
 import com.duoc.galpones.domain.repository.UsuarioRepository
+import com.duoc.galpones.domain.CorreoEnUsoException
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -113,12 +114,54 @@ class ObservacionRepositoryFalso(observaciones: List<Observacion> = emptyList())
     override suspend fun sincronizar() = revisarServidor(sinServidor)
 }
 
+/** Usuarios en una lista en memoria. Parte con un operario y un administrador. */
 class UsuarioRepositoryFalso : UsuarioRepository {
     var sinServidor = false
+    val usuarios = mutableListOf(
+        Usuario(1, "Carlos", "operario@galpones.cl", Rol.OPERARIO),
+        Usuario(4, "Paula", "admin@galpones.cl", Rol.ADMINISTRADOR)
+    )
 
-    override suspend fun iniciarSesion(correo: String, clave: String, rol: Rol): Usuario? {
+    override suspend fun iniciarSesion(correo: String, clave: String): Usuario? {
         revisarServidor(sinServidor)
-        return if (clave == "Operario123") Usuario(1, "Carlos", correo, rol) else null
+        return if (clave == "Operario123") usuarios.first() else null
+    }
+
+    override suspend fun registrar(nombre: String, correo: String, clave: String): Usuario {
+        revisarServidor(sinServidor)
+        if (usuarios.any { it.correo == correo }) throw CorreoEnUsoException()
+        return Usuario(usuarios.size + 10, nombre, correo, Rol.OPERARIO).also { usuarios.add(it) }
+    }
+
+    override suspend fun recuperarClave(correo: String): String? {
+        revisarServidor(sinServidor)
+        return if (usuarios.any { it.correo == correo }) "Galpon1234" else null
+    }
+
+    override suspend fun actualizarPerfil(
+        id: Int, nombre: String, correo: String, claveNueva: String?
+    ): Usuario {
+        revisarServidor(sinServidor)
+        if (usuarios.any { it.correo == correo && it.id != id }) throw CorreoEnUsoException()
+        val nuevo = usuarios.first { it.id == id }.copy(nombre = nombre, correo = correo)
+        usuarios.replaceAll { if (it.id == id) nuevo else it }
+        return nuevo
+    }
+
+    override suspend fun listar(): List<Usuario> {
+        revisarServidor(sinServidor)
+        return usuarios.toList()
+    }
+
+    override suspend fun cambiarRol(id: Int, rol: Rol): Usuario {
+        revisarServidor(sinServidor)
+        usuarios.replaceAll { if (it.id == id) it.copy(rol = rol) else it }
+        return usuarios.first { it.id == id }
+    }
+
+    override suspend fun eliminar(id: Int) {
+        revisarServidor(sinServidor)
+        usuarios.removeAll { it.id == id }
     }
 }
 

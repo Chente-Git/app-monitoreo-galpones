@@ -19,3 +19,11 @@ local.properties
 .idea/inspectionProfiles/
 .idea/deploymentTargetSelector.xml
 .idea/deviceManager.xml
+
+# Salidas de compilación y datos locales de cada módulo
+**/build/
+**/datos/
+
+# Configuración del IDE de subcarpetas abiertas por separado
+/app/.idea/
+/backend/*/.idea/

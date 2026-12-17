@@ -27,9 +27,10 @@ public class DatosIniciales implements CommandLineRunner {
     public void run(String... args) {
         if (usuarioRepository.count() == 0) {
             usuarioRepository.saveAll(List.of(
-                    new Usuario(1, "Carlos Rojas", "operario@galpones.cl", "Operario123", Rol.OPERARIO),
-                    new Usuario(2, "María Soto", "supervisor@galpones.cl", "Supervisor123", Rol.SUPERVISOR),
-                    new Usuario(3, "Andrés Vidal", "jefatura@galpones.cl", "Jefatura123", Rol.JEFATURA)
+                    new Usuario("Carlos Rojas", "operario@galpones.cl", "Operario123", Rol.OPERARIO),
+                    new Usuario("María Soto", "supervisor@galpones.cl", "Supervisor123", Rol.SUPERVISOR),
+                    new Usuario("Andrés Vidal", "jefatura@galpones.cl", "Jefatura123", Rol.JEFATURA),
+                    new Usuario("Paula Díaz", "admin@galpones.cl", "Admin1234", Rol.ADMINISTRADOR)
             ));
         }
         if (alertaRepository.count() == 0) {

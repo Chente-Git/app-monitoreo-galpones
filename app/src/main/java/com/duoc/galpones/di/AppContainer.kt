@@ -37,7 +37,7 @@ class AppContainer(context: Context) {
     }
 
     val usuarioRepository: UsuarioRepository by lazy {
-        UsuarioRepositoryImpl(ClienteRetrofit.alertasApi)
+        UsuarioRepositoryImpl(ClienteRetrofit.usuariosApi)
     }
 
     val galponRepository: GalponRepository by lazy {

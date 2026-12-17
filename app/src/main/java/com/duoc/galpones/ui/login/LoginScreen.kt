@@ -1,23 +1,18 @@
 package com.duoc.galpones.ui.login
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,15 +22,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.duoc.galpones.domain.model.Rol
+import com.duoc.galpones.ui.components.BotonPrincipal
 import com.duoc.galpones.ui.components.CampoFormulario
+import com.duoc.galpones.ui.components.LogoApp
 import com.duoc.galpones.ui.components.MensajeErrorAnimado
 import com.duoc.galpones.ui.components.contenedorApp
 
-/** Pantalla de inicio de sesión: correo, clave y perfil. Si todo es válido pasa a Inicio. */
+/** Pantalla de inicio de sesión: logo, correo y clave. Desde aquí se va a registro y a recuperar clave. */
 @Composable
 fun LoginScreen(
     onIngresoExitoso: () -> Unit,
+    onRegistrarse: () -> Unit,
+    onRecuperarClave: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LoginViewModel = viewModel(
         factory = LoginViewModel.Factory(contenedorApp().usuarioRepository)
@@ -56,16 +54,12 @@ fun LoginScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Iniciar sesión",
-            style = MaterialTheme.typography.headlineMedium
-        )
-        Text(
-            text = "Monitoreo de galpones",
-            style = MaterialTheme.typography.bodyMedium
-        )
+        LogoApp()
+        Text(text = "Monitoreo de Galpones", style = MaterialTheme.typography.headlineMedium)
+        Text(text = "Inicia sesión para continuar", style = MaterialTheme.typography.bodyMedium)
 
         CampoFormulario(
             valor = estado.correo,
@@ -86,50 +80,15 @@ fun LoginScreen(
             ocultarTexto = true
         )
 
-        Text(
-            text = "Perfil",
-            style = MaterialTheme.typography.titleMedium
-        )
-        Rol.values().forEach { rol ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { viewModel.onPerfilChange(rol) },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(
-                    selected = estado.perfil == rol,
-                    onClick = null
-                )
-                Text(
-                    text = rol.etiqueta(),
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-        }
-        MensajeErrorAnimado(estado.errorPerfil)
         MensajeErrorAnimado(estado.errorGeneral)
 
-        Button(
-            onClick = viewModel::onIngresar,
-            enabled = !estado.cargando,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            if (estado.cargando) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text("Entrar")
-            }
+        BotonPrincipal(texto = "Entrar", cargando = estado.cargando, onClick = viewModel::onIngresar)
+
+        TextButton(onClick = onRecuperarClave, modifier = Modifier.fillMaxWidth()) {
+            Text("¿Olvidaste tu clave?")
+        }
+        TextButton(onClick = onRegistrarse, modifier = Modifier.fillMaxWidth()) {
+            Text("¿No tienes cuenta? Regístrate")
         }
     }
-}
-
-/** Texto que ve la persona para cada perfil. */
-private fun Rol.etiqueta(): String = when (this) {
-    Rol.OPERARIO -> "Operario"
-    Rol.SUPERVISOR -> "Supervisor"
-    Rol.JEFATURA -> "Jefatura"
 }
