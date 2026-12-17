@@ -15,7 +15,19 @@ data class UmbralesRequest(
 
 data class EstadoRequest(val estado: EstadoAlerta)
 
-data class LoginRequest(val correo: String, val clave: String, val rol: Rol)
+data class LoginRequest(val correo: String, val clave: String)
+
+data class RegistroRequest(val nombre: String, val correo: String, val clave: String)
+
+data class RecuperarRequest(val correo: String)
+
+/** Simula el correo de recuperación: trae la clave temporal. */
+data class RecuperarResponse(val mensaje: String, val claveTemporal: String)
+
+/** claveNueva null = no cambiar la clave (Gson no envía los campos null). */
+data class PerfilRequest(val nombre: String, val correo: String, val claveNueva: String?)
+
+data class RolRequest(val rol: Rol)
 
 /** Respuesta de Open-Meteo: solo se leen los campos que la app necesita. */
 data class ClimaResponse(val current: ClimaActual)
